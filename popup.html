@@ -13,6 +13,7 @@
   header { font-weight: 600; }
   #link { margin-top: 6px; word-break: break-all; user-select: all; }
   .muted { color: var(--muted); }
+  #page:empty { display: none; }
 </style>
 </head>
 <body>
@@ -21,6 +22,7 @@
     <div id="status" class="muted">Copying…</div>
     <div id="link"></div>
   </section>
+  <section id="page" class="muted"></section>
   <script src="shared.js"></script>
   <script src="popup.js"></script>
 </body>

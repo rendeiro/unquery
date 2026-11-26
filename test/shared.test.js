@@ -58,3 +58,9 @@ test('swaps in expanded lnkd.in links and cleans them', () => {
   const expanded = { 'https://lnkd.in/abc': 'https://example.com/p?utm_source=linkedin&id=3', 'https://lnkd.in/zzz': null };
   assert.equal(cleanText(text, expanded), 'See https://example.com/p?id=3 and https://lnkd.in/zzz.');
 });
+
+test('expands a lnkd.in link hidden inside a LinkedIn redirect', () => {
+  const wrapped = 'https://www.linkedin.com/redir/redirect?url=' + encodeURIComponent('https://lnkd.in/abc') + '&urlhash=x';
+  assert.equal(cleanUrl(wrapped), 'https://lnkd.in/abc');
+  assert.equal(cleanText(`Go ${wrapped}.`, { 'https://lnkd.in/abc': 'https://example.com/p?utm_source=li' }), 'Go https://example.com/p.');
+});

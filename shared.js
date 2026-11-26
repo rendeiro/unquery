@@ -60,8 +60,8 @@ const Unquery = (() => {
   // Cleans every link in the text. `expanded` maps lnkd.in links to their real destination.
   function cleanText(text, expanded = {}) {
     return text.replace(LINK, (match) => {
-      const link = match.replace(TRAILING, '');
-      return cleanUrl(expanded[link] || link) + match.slice(link.length);
+      const link = cleanUrl(match.replace(TRAILING, '')); // may unwrap a redirect to a lnkd.in link
+      return cleanUrl(expanded[link] || link) + match.slice(match.replace(TRAILING, '').length);
     });
   }
 

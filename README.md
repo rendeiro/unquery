@@ -15,7 +15,7 @@ Copy `https://lnkd.in/dNUJ-fuE` from a post and you paste the full `https://medi
 - **Copy a link on LinkedIn.** Right-click a link and choose "Copy link address", or select text and copy it. `lnkd.in` links are expanded, LinkedIn redirect links (`linkedin.com/redir/...`, `linkedin.com/safety/go?url=...`) are unwrapped, and tracking is removed. Paste it wherever you like.
 - **Links on the page.** `lnkd.in` links in posts are swapped for the real address as they appear, so you see where they go and a click skips LinkedIn's "leaving LinkedIn" page.
 - **Copy link to post.** The link LinkedIn puts on your clipboard loses its `utm_source`, `utm_medium` and `rcm`.
-- **Toolbar icon.** Click it on any site to copy the clean link for the current tab.
+- **Toolbar icon.** Click it on any site to copy the clean link for the current tab. On LinkedIn it also says whether Unquery is running on the page and how many links it swapped; the same number shows on the icon.
 
 ## Details
 
