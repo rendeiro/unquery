@@ -28,6 +28,10 @@ Copy `https://lnkd.in/dNUJ-fuE` from a post and you paste the full `https://medi
 
 ## Tests
 
+Click the icon, then **Open the test page**. It runs the extension's own code against real `lnkd.in` and tracked links and shows pass or fail for each check. It also has sample links to copy by hand and a box that cleans any link you paste in.
+
+The link rules alone can be tested without Chrome:
+
 ```bash
 node --test
 ```
