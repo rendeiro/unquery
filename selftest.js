@@ -1,4 +1,4 @@
-// Drives test.html. Loaded before page.js and content.js so it can record what they put on the clipboard.
+// Drives selftest.html. Loaded before page.js and content.js so it can record what they put on the clipboard.
 const MEDIUM = 'https://medium.com/@elitamosauskas/top-5-lessons-learned-from-2-years-building-react-design-systems-c8cb7f5d81f3';
 const MICROSOFT = 'https://learn.microsoft.com/api/credentials/share/en-us/corycalahan/DF7C6F80E7351FA3?sharingId';
 const $ = (id) => document.getElementById(id);
@@ -59,7 +59,7 @@ async function run() {
     return tr;
   }));
 
-  // Lets an automated run collect the results: test.html?report=http://127.0.0.1:<port>/
+  // Lets an automated run collect the results: selftest.html?report=http://127.0.0.1:<port>/
   const report = new URLSearchParams(location.search).get('report');
   if (/^http:\/\/127\.0\.0\.1:\d+\/$/.test(report ?? '')) fetch(report, { method: 'POST', mode: 'no-cors', body: JSON.stringify(rows) }).catch(() => {});
 }
