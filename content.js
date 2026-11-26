@@ -1,6 +1,16 @@
-// Cleans links as they are pasted into LinkedIn: posts, comments, messages.
+// Makes every link you copy on LinkedIn the real, clean one.
+// 1. Links on the page are swapped for their destination as they appear, so right-click
+//    "Copy link address" (which no script can intercept) already copies the clean link.
+// 2. Copied text (Cmd+C on a selection) has its links cleaned on the way to the clipboard.
 {
-  let replaying = false;
+  const expanded = {}; // lnkd.in link -> real destination, once known
+  const asked = {};
+
+  function expand(link) {
+    return asked[link] ??= chrome.runtime.sendMessage(link).catch(() => null).then((dest) => {
+      if (dest) expanded[link] = dest;
+    });
+  }
 
   function note(text) {
     const el = document.createElement('div');
@@ -11,38 +21,45 @@
     setTimeout(() => el.remove(), 2000);
   }
 
-  // Hands the cleaned text to the editor as a normal paste. If the editor ignores that, types it in instead.
-  function insert(target, text) {
-    const data = new DataTransfer();
-    data.setData('text/plain', text);
-    replaying = true;
-    const ignored = target.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true, composed: true }));
-    replaying = false;
-    if (ignored) document.execCommand('insertText', false, text);
+  // Points a link at its real destination. Links that stay inside LinkedIn are left alone.
+  async function fix(a) {
+    const href = a.href;
+    if (Unquery.isShort(href)) await expand(href);
+    const clean = Unquery.cleanUrl(expanded[href] || href);
+    if (clean === href || a.href !== href || /(^|\.)linkedin\.com$/.test(new URL(clean).hostname)) return;
+    a.href = clean;
+    const label = a.childNodes.length === 1 && a.firstChild.nodeType === Node.TEXT_NODE && a.firstChild;
+    if (label && label.data.trim() === href) label.data = clean; // the visible lnkd.in text becomes the full link
   }
 
-  document.addEventListener('paste', async (e) => {
-    if (replaying) return;
-    const target = e.composedPath()[0];
-    const text = e.clipboardData?.getData('text/plain');
-    if (!text || !(target.isContentEditable || target.matches?.('input, textarea'))) return;
+  let queued = false;
+  function scan() {
+    queued = false;
+    document.querySelectorAll('a[href*="lnkd.in/"], a[href*="/redir/"], a[href*="/safety/go"]').forEach(fix);
+  }
+  new MutationObserver(() => {
+    if (!queued) queued = setTimeout(scan, 300);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  scan();
 
+  document.addEventListener('copy', (e) => {
+    const box = document.activeElement?.matches?.('input, textarea') && document.activeElement;
+    const text = box ? box.value.slice(box.selectionStart, box.selectionEnd) : String(getSelection());
     const short = [...new Set(Unquery.links(text).filter(Unquery.isShort))];
-    if (!short.length && Unquery.cleanText(text) === text) return; // nothing to do: leave the paste alone
+    const clean = () => Unquery.cleanText(text, expanded);
+    if (!short.length && clean() === text) return; // nothing to do: leave the copy alone
 
+    e.clipboardData.setData('text/plain', clean());
     e.preventDefault();
-    e.stopImmediatePropagation();
-    const expanded = {};
-    await Promise.all(short.map(async (link) => {
-      expanded[link] = await chrome.runtime.sendMessage(link).catch(() => null);
-    }));
-    insert(target, Unquery.cleanText(text, expanded));
-
-    const cleaned = Unquery.links(text).filter((link) => Unquery.cleanUrl(expanded[link] || link) !== link).length;
-    const failed = short.filter((link) => !expanded[link]).length;
-    const parts = [];
-    if (cleaned) parts.push(`cleaned ${cleaned} link${cleaned > 1 ? 's' : ''}`);
-    if (failed) parts.push(`could not expand ${failed} lnkd.in link${failed > 1 ? 's' : ''}`);
-    note('Unquery: ' + parts.join(', '));
+    const report = () => {
+      const failed = short.filter((link) => !expanded[link]).length;
+      note(failed ? `Unquery: could not expand ${failed} lnkd.in link${failed > 1 ? 's' : ''}` : 'Unquery: copied clean link');
+    };
+    const unknown = short.filter((link) => !expanded[link]);
+    if (!unknown.length) return report();
+    // Not expanded yet: look them up now, then put the finished text on the clipboard.
+    Promise.all(unknown.map((link) => { delete asked[link]; return expand(link); }))
+      .then(() => navigator.clipboard.writeText(clean()))
+      .then(report, () => note('Unquery: could not update the clipboard'));
   }, true);
 }
