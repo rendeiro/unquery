@@ -47,13 +47,39 @@
   // The toolbar popup asks how this page is doing.
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => { if (msg === 'stats') reply(stats); });
 
-  // page.js asks for help when LinkedIn itself copies a link ("Copy link to post" gives a lnkd.in/p/ link).
-  document.addEventListener('unquery-clean', async (e) => {
-    const { id, text } = JSON.parse(e.detail);
-    await Promise.all(Unquery.links(text).map(Unquery.cleanUrl).filter(Unquery.isShort).map(expand));
+  // Puts text on the clipboard, trying the modern way first and the old way if Chrome refuses.
+  function put(text) {
+    return navigator.clipboard.writeText(text).catch(() => {
+      const box = document.createElement('textarea');
+      const active = document.activeElement;
+      box.value = text;
+      box.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.append(box);
+      box.select();
+      const ok = document.execCommand('copy');
+      box.remove();
+      active?.focus?.();
+      if (!ok) throw new Error('copy refused');
+    });
+  }
+
+  const shortIn = (text) => [...new Set(Unquery.links(text).map(Unquery.cleanUrl).filter(Unquery.isShort))];
+
+  // Looks up any lnkd.in links in the text, then replaces the clipboard with the clean version.
+  async function replace(text) {
+    const short = shortIn(text);
+    await Promise.all(short.map((link) => { if (!expanded[link]) delete asked[link]; return expand(link); }));
     const clean = Unquery.cleanText(text, expanded);
-    document.dispatchEvent(new CustomEvent('unquery-cleaned', { detail: JSON.stringify({ id, text: clean }) }));
-    if (clean !== text) note('Unquery: copied clean link');
+    const failed = short.filter((link) => !expanded[link]).length;
+    if (clean !== text) await put(clean).catch(() => { throw note('Unquery: could not update the clipboard'); });
+    note(failed ? `Unquery: could not expand ${failed} lnkd.in link${failed > 1 ? 's' : ''}` : 'Unquery: copied clean link');
+  }
+
+  // page.js reports what LinkedIn itself copied ("Copy link to post" gives a lnkd.in/p/ link).
+  document.addEventListener('unquery-copied', (e) => {
+    const text = e.detail;
+    if (typeof text !== 'string' || (!shortIn(text).length && Unquery.cleanText(text) === text)) return;
+    replace(text).catch(() => {});
   });
 
   let queued = false;
@@ -69,21 +95,13 @@
   document.addEventListener('copy', (e) => {
     const box = document.activeElement?.matches?.('input, textarea') && document.activeElement;
     const text = box ? box.value.slice(box.selectionStart, box.selectionEnd) : String(getSelection());
-    const short = [...new Set(Unquery.links(text).map(Unquery.cleanUrl).filter(Unquery.isShort))];
-    const clean = () => Unquery.cleanText(text, expanded);
-    if (!short.length && clean() === text) return; // nothing to do: leave the copy alone
+    const short = shortIn(text);
+    const clean = Unquery.cleanText(text, expanded);
+    if (!short.length && clean === text) return; // nothing to do: leave the copy alone
 
-    e.clipboardData.setData('text/plain', clean());
+    e.clipboardData.setData('text/plain', clean); // what is known right now goes on the clipboard at once
     e.preventDefault();
-    const report = () => {
-      const failed = short.filter((link) => !expanded[link]).length;
-      note(failed ? `Unquery: could not expand ${failed} lnkd.in link${failed > 1 ? 's' : ''}` : 'Unquery: copied clean link');
-    };
-    const unknown = short.filter((link) => !expanded[link]);
-    if (!unknown.length) return report();
-    // Not expanded yet: look them up now, then put the finished text on the clipboard.
-    Promise.all(unknown.map((link) => { delete asked[link]; return expand(link); }))
-      .then(() => navigator.clipboard.writeText(clean()))
-      .then(report, () => note('Unquery: could not update the clipboard'));
+    if (short.some((link) => !expanded[link])) replace(text).catch(() => {}); // the rest follows after the lookup
+    else note('Unquery: copied clean link');
   }, true);
 }

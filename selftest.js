@@ -48,7 +48,7 @@ async function run() {
 
   written = null;
   await navigator.clipboard.writeText('https://lnkd.in/p/eqW-7j2i');
-  check('"Copy link to post" gives the full post link, no tracking', written, POST);
+  check('"Copy link to post" gives the full post link, no tracking', await until(() => written, POST), POST);
 
   const failed = rows.filter((r) => !r.pass).length;
   $('verdict').className = failed ? 'fail' : 'pass';

@@ -1,24 +1,25 @@
 // Runs inside LinkedIn's own page, because that is the only place that sees what LinkedIn
-// itself copies. "Copy link to post" puts a lnkd.in/p/ link on the clipboard; this swaps it
-// for the full post link without tracking. Expanding needs content.js, so it is asked by event.
+// itself copies ("Copy link to post" puts a lnkd.in/p/ link on the clipboard).
+// It never changes or delays LinkedIn's copy. It only tells content.js what was copied,
+// and content.js then replaces the clipboard with the full, clean link.
 {
-  const write = navigator.clipboard.writeText.bind(navigator.clipboard);
-  let count = 0;
+  const tell = (text) => {
+    try {
+      if (typeof text === 'string') document.dispatchEvent(new CustomEvent('unquery-copied', { detail: text }));
+    } catch {}
+  };
+  const clipboard = navigator.clipboard;
+  const writeText = clipboard.writeText.bind(clipboard);
+  const write = clipboard.write.bind(clipboard);
 
-  navigator.clipboard.writeText = async (text) => {
-    if (typeof text !== 'string' || !Unquery.links(text).length) return write(text);
-    const id = ++count;
-    const clean = await new Promise((resolve) => {
-      const done = (e) => {
-        const reply = JSON.parse(e.detail);
-        if (reply.id !== id) return;
-        document.removeEventListener('unquery-cleaned', done);
-        resolve(reply.text);
-      };
-      document.addEventListener('unquery-cleaned', done);
-      setTimeout(() => resolve(Unquery.cleanText(text)), 4000); // content.js never answered
-      document.dispatchEvent(new CustomEvent('unquery-clean', { detail: JSON.stringify({ id, text }) }));
-    });
-    return write(clean);
+  clipboard.writeText = (text) => {
+    tell(text);
+    return writeText(text);
+  };
+  clipboard.write = (items) => {
+    try {
+      items?.[0]?.getType('text/plain').then((blob) => blob.text()).then(tell, () => {});
+    } catch {}
+    return write(items);
   };
 }
