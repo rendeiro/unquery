@@ -4,7 +4,7 @@
   "version": "3.0.0",
   "description": "Clean links for LinkedIn: expands lnkd.in, removes tracking.",
   "permissions": ["activeTab", "clipboardWrite"],
-  "host_permissions": ["https://lnkd.in/*"],
+  "host_permissions": ["https://lnkd.in/*", "https://www.linkedin.com/*"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     { "matches": ["https://www.linkedin.com/*"], "js": ["shared.js", "content.js"] },

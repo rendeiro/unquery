@@ -3,7 +3,10 @@ importScripts('shared.js');
 // Finds where a lnkd.in link really goes. Fetched without cookies, so LinkedIn does not see who asked.
 async function expand(url) {
   const res = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(3000) });
-  if (!Unquery.isShort(res.url)) return res.url; // it redirected straight to the destination
+  if (!Unquery.isShort(res.url)) { // it redirected straight to the destination, e.g. a LinkedIn post
+    res.body?.cancel();
+    return /linkedin\.com\/(authwall|login|uas|checkpoint)/.test(res.url) ? null : res.url;
+  }
   return Unquery.destination(await res.text());
 }
 

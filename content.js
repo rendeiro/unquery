@@ -24,7 +24,7 @@
   const seen = new WeakSet();
   const stats = { found: 0, swapped: 0, failed: 0 }; // shown in the toolbar popup and on the icon
 
-  // Points a link at its real destination. Links that stay inside LinkedIn are left alone.
+  // Points a short or redirect link at its real destination. LinkedIn's ordinary links are left alone.
   async function fix(a) {
     const href = a.href;
     let clean = Unquery.cleanUrl(href); // unwraps LinkedIn redirects, which may hold a lnkd.in link
@@ -35,7 +35,8 @@
       if (!expanded[clean] && !counted) stats.failed++;
       clean = Unquery.cleanUrl(expanded[clean] || clean);
     }
-    if (clean === href || a.href !== href || /(^|\.)linkedin\.com$/.test(new URL(clean).hostname)) return;
+    const page = (url) => new URL(url).origin + new URL(url).pathname;
+    if (clean === href || a.href !== href || page(clean) === page(href)) return; // only tracking differs: LinkedIn's own link
     a.href = clean;
     const label = a.childNodes.length === 1 && a.firstChild.nodeType === Node.TEXT_NODE && a.firstChild;
     if (label && label.data.trim() === href) label.data = clean; // the visible lnkd.in text becomes the full link
@@ -44,7 +45,16 @@
   }
 
   // The toolbar popup asks how this page is doing.
-  chrome.runtime.onMessage.addListener((_msg, _sender, reply) => reply(stats));
+  chrome.runtime.onMessage.addListener((msg, _sender, reply) => { if (msg === 'stats') reply(stats); });
+
+  // page.js asks for help when LinkedIn itself copies a link ("Copy link to post" gives a lnkd.in/p/ link).
+  document.addEventListener('unquery-clean', async (e) => {
+    const { id, text } = JSON.parse(e.detail);
+    await Promise.all(Unquery.links(text).map(Unquery.cleanUrl).filter(Unquery.isShort).map(expand));
+    const clean = Unquery.cleanText(text, expanded);
+    document.dispatchEvent(new CustomEvent('unquery-cleaned', { detail: JSON.stringify({ id, text: clean }) }));
+    if (clean !== text) note('Unquery: copied clean link');
+  });
 
   let queued = false;
   function scan() {
