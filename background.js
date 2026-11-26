@@ -1,20 +1,15 @@
 importScripts('shared.js');
 
-async function ensureOffscreen() {
-  if (await chrome.offscreen.hasDocument()) return;
-  await chrome.offscreen.createDocument({
-    url: 'offscreen.html',
-    reasons: ['CLIPBOARD'],
-    justification: 'Watch the clipboard and strip queries from copied URLs',
-  });
+// Finds where a lnkd.in link really goes. Fetched without cookies, so LinkedIn does not see who asked.
+async function expand(url) {
+  const res = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(3000) });
+  if (!Unquery.isShort(res.url)) return res.url; // it redirected straight to the destination
+  return Unquery.destination(await res.text());
 }
 
-chrome.runtime.onInstalled.addListener(ensureOffscreen);
-chrome.runtime.onStartup.addListener(ensureOffscreen);
-ensureOffscreen();
-
-// The offscreen page sends each new clipboard text here, since it can't read storage itself.
-chrome.runtime.onMessage.addListener((text, _sender, reply) => {
-  getExceptions().then((ex) => reply(clean(text, ex)));
+// The content script sends a lnkd.in link and gets back the destination, or null if it can't be found.
+chrome.runtime.onMessage.addListener((url, _sender, reply) => {
+  if (!Unquery.isShort(url)) return;
+  expand(url).then(reply, () => reply(null));
   return true;
 });
